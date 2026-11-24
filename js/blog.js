@@ -296,6 +296,23 @@ async function initCreateBlogPage() {
   if (editPostId) {
     currentEditingPost = await getBlogById(editPostId);
     if (currentEditingPost) {
+      // Ownership validation: verify authenticated user owns this blog
+      const isOwner = currentUser && (
+        String(currentUser.id) === String(currentEditingPost.authorId) ||
+        String(currentUser._id) === String(currentEditingPost.authorId) ||
+        (currentUser.email && currentEditingPost.authorEmail && currentUser.email.toLowerCase() === currentEditingPost.authorEmail.toLowerCase())
+      );
+
+      if (!isOwner) {
+        if (typeof showToast === 'function') {
+          showToast('You are not authorized to edit this blog post.', 'error');
+        }
+        setTimeout(() => {
+          window.location.href = 'index.html';
+        }, 800);
+        return;
+      }
+
       document.getElementById('page-heading').textContent = 'Edit Blog Post';
       document.getElementById('breadcrumb-title').textContent = 'Edit Post';
       document.getElementById('submit-publish-btn').innerHTML = `
@@ -565,7 +582,14 @@ function setupFormSubmit(editPostId, currentEditingPost, currentUser) {
         showToast(result.message || 'Saved successfully!', 'success');
       }
       setTimeout(() => {
-        window.location.href = 'dashboard.html';
+        if (editPostId) {
+          window.location.href = `blog-details.html?id=${encodeURIComponent(editPostId)}`;
+        } else if (result.blog && (result.blog.id || result.blog._id)) {
+          const newId = result.blog.id || result.blog._id;
+          window.location.href = result.blog.status === 'draft' ? 'dashboard.html' : `blog-details.html?id=${encodeURIComponent(newId)}`;
+        } else {
+          window.location.href = 'dashboard.html';
+        }
       }, 600);
     } else {
       if (typeof showToast === 'function') {

@@ -295,12 +295,24 @@ function renderCategoryFilterPills() {
 
   const published = cachedHomeBlogs;
 
-  // Collect unique categories
-  const categories = ['All', ...new Set(published.map(b => b.category))];
+  // Complete list of categories ensuring all requested filters are present
+  const standardCats = [
+    'Technology',
+    'Programming',
+    'Web Development',
+    'Artificial Intelligence',
+    'Design',
+    'Coding',
+    'Lifestyle',
+    'Education',
+    'Other'
+  ];
+  const postCategories = published.map(b => b.category).filter(Boolean);
+  const categories = ['All', ...new Set([...standardCats, ...postCategories])];
 
   filterContainer.innerHTML = categories.map(cat => {
-    const count = cat === 'All' ? published.length : published.filter(b => b.category === cat).length;
-    const isActive = cat === homeActiveCategory ? 'active' : '';
+    const count = cat === 'All' ? published.length : published.filter(b => b.category && b.category.toLowerCase() === cat.toLowerCase()).length;
+    const isActive = cat.toLowerCase() === homeActiveCategory.toLowerCase() ? 'active' : '';
 
     return `
       <button class="filter-chip ${isActive}" data-category="${escapeHtml(cat)}">
@@ -438,43 +450,142 @@ function renderHomePosts() {
 
   if (emptyState) emptyState.style.display = 'none';
 
-  postsGrid.innerHTML = published.map(post => `
-    <article class="blog-card" data-id="${post.id}">
-      <div class="blog-card-media">
-        <img src="${post.image}" alt="${escapeHtml(post.title)}" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=1200&q=80'" />
-        <span class="blog-card-category">${escapeHtml(post.category)}</span>
-      </div>
-      <div class="blog-card-content">
-        <div class="blog-card-meta">
-          <span>${post.date}</span>
-          <span class="meta-dot"></span>
-          <span>${escapeHtml(post.readTime || '3 min read')}</span>
-        </div>
-        <h3 class="blog-card-title">${escapeHtml(post.title)}</h3>
-        <p class="blog-card-excerpt">${escapeHtml(post.excerpt)}</p>
-        <div class="blog-card-footer">
-          <div class="card-author">
-            <div class="card-author-avatar">${escapeHtml(post.authorAvatar || 'AU')}</div>
-            <span class="card-author-name">${escapeHtml(post.author)}</span>
-          </div>
-          <span class="read-more-link">
-            Read Story
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-          </span>
-        </div>
-      </div>
-    </article>
-  `).join('');
+  const currentUser = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
 
-  // Attach click listeners to cards to navigate to blog-details.html
+  postsGrid.innerHTML = published.map(post => {
+    const isOwner = currentUser && (
+      String(currentUser.id) === String(post.authorId) ||
+      String(currentUser._id) === String(post.authorId) ||
+      (currentUser.email && post.authorEmail && currentUser.email.toLowerCase() === post.authorEmail.toLowerCase())
+    );
+
+    const ownerActionsHtml = isOwner ? `
+      <div class="card-owner-actions" style="position: absolute; top: 0.75rem; right: 0.75rem; z-index: 5; display: flex; gap: 0.35rem;">
+        <button class="action-icon-btn card-edit-btn" data-id="${post.id}" title="Edit Post" aria-label="Edit" style="background: rgba(255, 255, 255, 0.95); width: 32px; height: 32px; box-shadow: var(--shadow-sm); border-radius: 50%;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+        </button>
+        <button class="action-icon-btn card-delete-btn" data-id="${post.id}" title="Delete Post" aria-label="Delete" style="background: rgba(255, 255, 255, 0.95); color: var(--status-danger); width: 32px; height: 32px; box-shadow: var(--shadow-sm); border-radius: 50%;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+        </button>
+      </div>
+    ` : '';
+
+    return `
+      <article class="blog-card" data-id="${post.id}" style="position: relative;">
+        ${ownerActionsHtml}
+        <div class="blog-card-media">
+          <img src="${post.image}" alt="${escapeHtml(post.title)}" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=1200&q=80'" />
+          <span class="blog-card-category">${escapeHtml(post.category)}</span>
+        </div>
+        <div class="blog-card-content">
+          <div class="blog-card-meta">
+            <span>${post.date}</span>
+            <span class="meta-dot"></span>
+            <span>${escapeHtml(post.readTime || '3 min read')}</span>
+          </div>
+          <h3 class="blog-card-title">${escapeHtml(post.title)}</h3>
+          <p class="blog-card-excerpt">${escapeHtml(post.excerpt)}</p>
+          <div class="blog-card-footer">
+            <div class="card-author">
+              <div class="card-author-avatar">${escapeHtml(post.authorAvatar || 'AU')}</div>
+              <span class="card-author-name">${escapeHtml(post.author)}</span>
+            </div>
+            <span class="read-more-link">
+              Read Story
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+            </span>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join('');
+
+  // Attach click listeners to cards to navigate to blog-details.html & owner actions
   postsGrid.querySelectorAll('.blog-card').forEach(card => {
-    card.addEventListener('click', () => {
-      const id = card.getAttribute('data-id');
+    const id = card.getAttribute('data-id');
+
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('.card-edit-btn') || e.target.closest('.card-delete-btn')) {
+        return;
+      }
       if (id) {
         window.location.href = `blog-details.html?id=${encodeURIComponent(id)}`;
       }
     });
+
+    const editBtn = card.querySelector('.card-edit-btn');
+    if (editBtn) {
+      editBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.location.href = `create-blog.html?id=${encodeURIComponent(id)}`;
+      });
+    }
+
+    const deleteBtn = card.querySelector('.card-delete-btn');
+    if (deleteBtn) {
+      deleteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleHomeCardDelete(id);
+      });
+    }
   });
+}
+
+/**
+ * Handle card deletion from home page with confirmation
+ */
+function handleHomeCardDelete(postId) {
+  const modal = document.getElementById('home-delete-modal');
+  const cancelBtn = document.getElementById('home-cancel-delete-btn');
+  const confirmBtn = document.getElementById('home-confirm-delete-btn');
+
+  if (!modal) {
+    if (confirm('Are you sure you want to delete this blog post permanently?')) {
+      executeHomeDelete(postId);
+    }
+    return;
+  }
+
+  modal.classList.add('open');
+
+  if (cancelBtn) {
+    cancelBtn.onclick = () => {
+      modal.classList.remove('open');
+    };
+  }
+
+  modal.onclick = (e) => {
+    if (e.target === modal) modal.classList.remove('open');
+  };
+
+  if (confirmBtn) {
+    confirmBtn.onclick = async () => {
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = 'Deleting...';
+      modal.classList.remove('open');
+      await executeHomeDelete(postId);
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = 'Delete Permanently';
+    };
+  }
+}
+
+async function executeHomeDelete(postId) {
+  if (typeof deleteBlog === 'function') {
+    const success = await deleteBlog(postId);
+    if (success) {
+      cachedHomeBlogs = cachedHomeBlogs.filter(p => p.id !== postId);
+      renderCategoryFilterPills();
+      renderHomePosts();
+      if (typeof showToast === 'function') {
+        showToast('Blog post deleted successfully from MongoDB Atlas.', 'success');
+      }
+    } else {
+      if (typeof showToast === 'function') {
+        showToast('Failed to delete blog post. Please check permissions.', 'error');
+      }
+    }
+  }
 }
 
 /**

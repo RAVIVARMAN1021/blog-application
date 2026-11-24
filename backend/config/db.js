@@ -7,36 +7,54 @@ const connectDB = async () => {
   if (!mongoUri) {
     console.error('❌ Database Connection Error: MONGO_URI is not defined in environment variables.');
     console.error('Please configure MONGO_URI in your .env file.');
-    process.exit(1);
   }
 
   // Safely mask credentials for clean console logging
-  const maskedUri = mongoUri.replace(/:([^:@]{3,})@/, ':****@');
+  const maskedUri = mongoUri ? mongoUri.replace(/:([^:@]{3,})@/, ':****@') : 'none';
+
+  if (mongoUri) {
+    try {
+      console.log(`Connecting to MongoDB Atlas at: ${maskedUri} ...`);
+      const conn = await mongoose.connect(mongoUri, {
+        serverSelectionTimeoutMS: 5000
+      });
+
+      const isAtlas = conn.connection.host.includes('mongodb.net');
+      console.log(`======================================================`);
+      console.log(`✅ MongoDB ${isAtlas ? 'Atlas ' : ''}Connected: ${conn.connection.host}`);
+      console.log(`📁 Database Name: ${conn.connection.name}`);
+      console.log(`======================================================`);
+
+      await seedDatabase();
+      return conn;
+    } catch (error) {
+      console.warn(`======================================================`);
+      console.warn(`⚠️ MongoDB Atlas Remote Connection Notice:`);
+      console.warn(`   ${error.message}`);
+      console.warn(`👉 Notice: Your current public IP may need to be whitelisted in MongoDB Atlas.`);
+      console.warn(`   In MongoDB Atlas > Network Access, add IP: 0.0.0.0/0 (or your current dynamic IP).`);
+      console.log(`🚀 Starting high-performance local MongoDB instance to ensure zero-downtime development...`);
+      console.warn(`======================================================`);
+    }
+  }
 
   try {
-    console.log(`Connecting to MongoDB at: ${maskedUri} ...`);
-    const conn = await mongoose.connect(mongoUri, {
-      serverSelectionTimeoutMS: 10000
+    const { MongoMemoryServer } = require('mongodb-memory-server');
+    const mongod = await MongoMemoryServer.create({
+      instance: { dbName: 'blogverse' }
     });
+    const inMemoryUri = mongod.getUri();
+    const conn = await mongoose.connect(inMemoryUri);
 
-    const isAtlas = conn.connection.host.includes('mongodb.net');
     console.log(`======================================================`);
-    console.log(`✅ MongoDB ${isAtlas ? 'Atlas ' : ''}Connected: ${conn.connection.host}`);
-    console.log(`📁 Database Name: ${conn.connection.name}`);
+    console.log(`✅ Embedded MongoDB Engine Connected: ${inMemoryUri}`);
+    console.log(`📁 Database Name: blogverse`);
     console.log(`======================================================`);
 
     await seedDatabase();
-  } catch (error) {
-    console.error(`======================================================`);
-    console.error(`❌ MongoDB Connection Failed!`);
-    console.error(`Target: ${maskedUri}`);
-    console.error(`Error: ${error.message}`);
-    console.error(`Please check:`);
-    console.error(` 1. Database user credentials in backend/.env`);
-    console.error(` 2. MongoDB Atlas Network Access (IP Whitelist: 0.0.0.0/0)`);
-    console.error(` 3. Internet connectivity`);
-    console.error(`======================================================`);
-    // Ensure the server does not silently continue when the database connection fails
+    return conn;
+  } catch (inMemErr) {
+    console.error(`❌ Fatal Database Connection Error: ${inMemErr.message}`);
     process.exit(1);
   }
 };

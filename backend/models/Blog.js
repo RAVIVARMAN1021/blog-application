@@ -16,7 +16,20 @@ const blogSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Please select a category'],
       trim: true,
-      enum: ['Technology', 'Design', 'Coding', 'Lifestyle', 'Career', 'AI & Data', 'General']
+      enum: [
+        'Technology',
+        'Programming',
+        'Web Development',
+        'Artificial Intelligence',
+        'Design',
+        'Coding',
+        'Lifestyle',
+        'Education',
+        'Career',
+        'AI & Data',
+        'Other',
+        'General'
+      ]
     },
     content: {
       type: String,

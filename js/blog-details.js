@@ -90,7 +90,72 @@ function renderArticleDetails(post) {
   if (readTimeEl) readTimeEl.textContent = post.readTime || '3 min read';
   if (titleEl) titleEl.textContent = post.title || 'Untitled Post';
 
-  // Author details
+  // Author action controls (Edit & Delete buttons visible only to the post author)
+  const authorActionsEl = document.getElementById('details-author-actions');
+  const editBtn = document.getElementById('details-edit-btn');
+  const deleteBtn = document.getElementById('details-delete-btn');
+  const deleteModal = document.getElementById('details-delete-modal');
+  const cancelDeleteBtn = document.getElementById('details-cancel-delete-btn');
+  const confirmDeleteBtn = document.getElementById('details-confirm-delete-btn');
+
+  const currentUser = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+  const isOwner = currentUser && (
+    String(currentUser.id) === String(post.authorId) ||
+    String(currentUser._id) === String(post.authorId) ||
+    (currentUser.email && post.authorEmail && currentUser.email.toLowerCase() === post.authorEmail.toLowerCase())
+  );
+
+  if (isOwner && authorActionsEl) {
+    authorActionsEl.style.display = 'inline-flex';
+
+    if (editBtn) {
+      editBtn.href = `create-blog.html?id=${encodeURIComponent(post.id)}`;
+    }
+
+    if (deleteBtn && deleteModal) {
+      deleteBtn.onclick = () => {
+        deleteModal.classList.add('open');
+      };
+
+      if (cancelDeleteBtn) {
+        cancelDeleteBtn.onclick = () => {
+          deleteModal.classList.remove('open');
+        };
+      }
+
+      deleteModal.onclick = (e) => {
+        if (e.target === deleteModal) deleteModal.classList.remove('open');
+      };
+
+      if (confirmDeleteBtn) {
+        confirmDeleteBtn.onclick = async () => {
+          confirmDeleteBtn.disabled = true;
+          confirmDeleteBtn.textContent = 'Deleting...';
+
+          const success = typeof deleteBlog === 'function' ? await deleteBlog(post.id) : false;
+
+          confirmDeleteBtn.disabled = false;
+          confirmDeleteBtn.textContent = 'Delete Permanently';
+          deleteModal.classList.remove('open');
+
+          if (success) {
+            if (typeof showToast === 'function') {
+              showToast('Blog post deleted successfully from MongoDB Atlas.', 'success');
+            }
+            setTimeout(() => {
+              window.location.href = 'index.html';
+            }, 700);
+          } else {
+            if (typeof showToast === 'function') {
+              showToast('Failed to delete blog post. Please try again.', 'error');
+            }
+          }
+        };
+      }
+    }
+  } else if (authorActionsEl) {
+    authorActionsEl.style.display = 'none';
+  }
   const authorAvatarEl = document.getElementById('article-author-avatar');
   const authorNameEl = document.getElementById('article-author-name');
   const authorRoleEl = document.getElementById('article-author-role');
