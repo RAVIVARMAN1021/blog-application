@@ -45,14 +45,43 @@ async function initDashboard() {
 }
 
 /**
- * Populate welcome header with user's name & email
+ * Populate welcome header and user profile section with user's info
  * @param {Object} user 
  */
 function populateUserGreeting(user) {
   const nameEl = document.getElementById('dash-user-name');
-  const roleEl = document.getElementById('dash-user-role');
+  const profileNameEl = document.getElementById('profile-user-name');
+  const profileEmailEl = document.getElementById('profile-user-email');
+  const profileRoleEl = document.getElementById('profile-user-role');
+  const profileAvatarEl = document.getElementById('dash-user-avatar');
+
   if (nameEl) nameEl.textContent = user.name;
-  if (roleEl) roleEl.textContent = user.role || user.email;
+  if (profileNameEl) profileNameEl.textContent = user.name;
+  if (profileEmailEl) profileEmailEl.textContent = user.email;
+  if (profileRoleEl) profileRoleEl.textContent = user.role ? (user.role.charAt(0).toUpperCase() + user.role.slice(1)) : 'Author';
+
+  if (profileAvatarEl) {
+    if (user.avatar && user.avatar.length <= 3) {
+      profileAvatarEl.textContent = user.avatar;
+    } else if (user.name) {
+      const parts = user.name.trim().split(' ');
+      const initials = parts.length > 1 
+        ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+        : parts[0].slice(0, 2).toUpperCase();
+      profileAvatarEl.textContent = initials;
+    }
+  }
+
+  // Setup dashboard profile logout button
+  const logoutBtn = document.getElementById('dashboard-logout-btn');
+  if (logoutBtn) {
+    // Avoid attaching duplicate event listeners
+    logoutBtn.onclick = () => {
+      if (typeof logoutUser === 'function') {
+        logoutUser('login.html?logged_out=1');
+      }
+    };
+  }
 }
 
 /**

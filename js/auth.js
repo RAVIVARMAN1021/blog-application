@@ -67,9 +67,10 @@ function setAuthSession(user, token) {
 }
 
 /**
- * Log out current user, clear session, and redirect to home
+ * Log out current user, clear session, and redirect to login page
+ * @param {string} redirectUrl Destination URL after logout (defaults to login.html?logged_out=1)
  */
-function logoutUser() {
+function logoutUser(redirectUrl = 'login.html?logged_out=1') {
   localStorage.removeItem(TOKEN_STORAGE_KEY);
   localStorage.removeItem(CURRENT_USER_KEY);
 
@@ -78,8 +79,8 @@ function logoutUser() {
   }
 
   setTimeout(() => {
-    window.location.href = 'index.html';
-  }, 500);
+    window.location.href = redirectUrl;
+  }, 350);
 }
 
 /**
@@ -486,4 +487,10 @@ document.addEventListener('DOMContentLoaded', () => {
   setupDemoLoginHelper();
   setupLoginForm();
   setupRegisterForm();
+
+  // Show logout feedback if redirected from logout action
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('logged_out') === '1' && typeof showToast === 'function') {
+    showToast('You have been logged out successfully.', 'info');
+  }
 });

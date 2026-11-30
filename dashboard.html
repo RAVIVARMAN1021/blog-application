@@ -53,8 +53,8 @@
         <!-- Personalized Dashboard Header -->
         <div class="dashboard-header">
           <div class="dashboard-welcome">
-            <h1>Welcome back, <span id="dash-user-name">Author</span>! 👋</h1>
-            <p id="dash-user-role">Author & Creator</p>
+            <h1>Author Dashboard</h1>
+            <p>Welcome back, <span id="dash-user-name">Author</span>! Manage your articles and account insights.</p>
           </div>
 
           <a href="create-blog.html" class="btn btn-primary btn-lg">
@@ -62,6 +62,35 @@
             Create New Blog
           </a>
         </div>
+
+        <!-- Dedicated User Profile Section -->
+        <section class="dashboard-profile-card" aria-label="User Profile">
+          <div class="profile-card-left">
+            <div class="profile-avatar" id="dash-user-avatar">AR</div>
+            <div class="profile-details">
+              <div class="profile-name-row">
+                <h2 id="profile-user-name">Author Name</h2>
+                <span class="badge badge-primary" id="profile-user-role">Author</span>
+              </div>
+              <p class="profile-email" id="profile-user-email">author@example.com</p>
+              <div class="profile-meta">
+                <span class="profile-status-indicator">
+                  <span class="status-dot-active"></span> Active Session
+                </span>
+                <span class="profile-security-badge">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                  JWT Authenticated
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="profile-card-actions">
+            <button id="dashboard-logout-btn" class="btn btn-secondary dashboard-logout-btn" title="Sign out of your account">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+              Logout
+            </button>
+          </div>
+        </section>
 
         <!-- 4 Metric Cards Grid -->
         <div class="stats-grid">
