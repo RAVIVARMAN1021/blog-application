@@ -1,164 +1,305 @@
-# Blogverse – Modern Responsive Blog Application
+# Blogverse — Full-Stack Blogging Platform
 
-> A complete, modern, responsive frontend Blog Application built strictly using **vanilla HTML5, CSS3, and JavaScript (ES6+)** with zero external framework dependencies.
+[![Node.js](https://img.shields.io/badge/Node.js-18%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![Express.js](https://img.shields.io/badge/Express.js-4.x-000000?logo=express&logoColor=white)](https://expressjs.com/)
+[![MongoDB Atlas](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/atlas)
+[![JWT Auth](https://img.shields.io/badge/Auth-JWT%20%2B%20bcryptjs-6366f1)](https://jwt.io/)
+[![Deploy to Render](https://img.shields.io/badge/Deploy-Render-46E3B7?logo=render&logoColor=black)](https://render.com/)
 
----
+## 1. Project Overview
 
-## 🌟 Project Highlights & Features
+**Blogverse** is a full-stack modern blogging and publishing platform engineered with a **vanilla HTML5, CSS3, and ES6+ JavaScript** frontend paired with a **Node.js, Express.js, and MongoDB Atlas** RESTful backend.
 
-- **100% Vanilla Tech Stack**: Pure HTML5, modern CSS3 (Custom Properties, Flexbox, Grid), and modular JavaScript. No React, no Bootstrap, no Tailwind CSS.
-- **Client-Side Persistence**: Complete CRUD operations, authentication sessions, like counters, views, and comments saved in `localStorage`.
-- **Pre-Loaded Demo User & Sample Content**: Ready to test immediately without manual database setup.
-- **Dark & Light Mode**: Seamless theme switcher persisted across page reloads.
-- **Fully Responsive**: Crafted with modern mobile-first principles, optimized for desktop, tablet, and mobile screens.
-- **Full Article Reader Modal**: Read complete stories, leave interactive comments, and like articles without leaving the page.
-- **Rich Content Editor**: Markdown-style formatting toolbar (Bold, Italic, H2, H3, Blockquotes, Code Blocks, Lists, Links) with a Live Preview tab.
-- **Image Flexibility**: Supports remote web URLs, one-click preset collections, or local image file uploads via `FileReader` (Base64).
+It enables creators and developers to register securely, authenticate using JSON Web Tokens (JWT), publish rich-formatted articles with live preview, manage drafts and published stories from an interactive author dashboard, and explore articles with real-time search, category filters, view tracking, and likes.
 
 ---
 
-## 📂 Project Structure
+## 2. Project Features
+
+### Authentication & Security
+- **User Registration & Login**: Full client-side and server-side validation, duplicate email protection, and interactive password strength meter.
+- **Password Hashing**: Salted `bcryptjs` password hashing (10 salt rounds) prior to MongoDB persistence; password hashes are never returned in API responses.
+- **JWT Authorization**: Stateless `Bearer` token authentication verified by Express middleware (`protect`) on all private endpoints.
+- **Protected Routes & Ownership Isolation**:
+  - Unauthenticated access to `dashboard.html` or `create-blog.html` redirects cleanly to `login.html`.
+  - Users can view, edit, toggle status (`published`/`draft`), and delete **only their own** blog posts (`403 Forbidden` enforced server-side on unauthorized mutations).
+- **Logout Flow**: Clears authentication tokens and session storage, displays feedback toast, and prevents post-logout access to private pages.
+
+### Blogging & Content Management (Full CRUD)
+- **Create & Edit Rich Articles**: Formatting toolbar (`Bold`, `Italic`, `H2`, `H3`, `Blockquote`, `Code Block`, `List`, `Link`), Live HTML Preview tab, and flexible featured image support (Web URL, local image upload via `FileReader`, or one-click presets).
+- **Dynamic Home Feed**: Editor's Spotlight featured article, real-time keyword search across title/excerpt/content/author, and category filter pills with dynamic post counts.
+- **Dedicated Blog Details Page (`blog-details.html`)**: Full story presentation, automatic view counter increment, interactive Like toggle (`PATCH /api/blogs/:id/like`), clipboard link sharing, author bio card, and contextual owner Edit/Delete controls.
+- **Author Dashboard (`dashboard.html`)**: Personalized user profile card (avatar initials, name, email, role badge, JWT session status, logout button), 4 live metric cards (`Total Blogs`, `Published`, `Drafts`, `Total Reads`), status filter tabs, table search, and delete confirmation modal.
+
+### UI & User Experience
+- **Dark & Light Themes**: Persistent theme switcher (`localStorage`) respecting system preference.
+- **Resilient Loading, Empty & Error States**: Dedicated loading spinners, contextual empty states, and network retry UI across Home, Dashboard, and Blog Details.
+- **Responsive Design**: Tested across Desktop (`1280×800`), Tablet (`768×1024`), and Mobile (`375×667`).
+
+---
+
+## 3. Technologies Used
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | HTML5, CSS3 (Custom Properties, Grid, Flexbox), Vanilla JavaScript (ES6+, Fetch API) |
+| **Backend** | Node.js (v18+), Express.js, CORS, dotenv |
+| **Database** | MongoDB Atlas, Mongoose ODM (`mongodb-memory-server` local dev fallback) |
+| **Authentication & Security** | JSON Web Tokens (`jsonwebtoken`), `bcryptjs` |
+| **Deployment** | Render (Unified Node.js Web Service + `render.yaml` Blueprint) |
+
+---
+
+## 4. Frontend & Backend Architecture
+
+Blogverse uses a decoupled REST API design served cleanly from a unified production runtime:
+
+```text
+┌─────────────────────────────┐         HTTPS / JSON (REST + JWT)        ┌──────────────────────────────┐
+│   Frontend (Vanilla SPA-    │ ───────────────────────────────────────► │   Express.js API Server      │
+│   style Multi-Page App)     │                                          │   (backend/server.js)        │
+│                             │ ◄─────────────────────────────────────── │                              │
+│  • index.html / main.js     │      • /api/auth/* (Register/Login/Me)   │  • Auth Middleware (protect) │
+│  • login/register / auth.js │      • /api/blogs/* (CRUD + Filtering)   │  • Auth & Blog Controllers   │
+│  • dashboard.html           │      • /api/health (Health Check)        │  • Static Asset Serving      │
+│  • create-blog / details    │      • Static HTML/CSS/JS Assets         │                              │
+└─────────────────────────────┘                                          └──────────────┬───────────────┘
+                                                                                        │ Mongoose ODM
+                                                                                        ▼
+                                                                         ┌──────────────────────────────┐
+                                                                         │   MongoDB Atlas Cluster      │
+                                                                         │   • users collection         │
+                                                                         │   • blogs collection         │
+                                                                         └──────────────────────────────┘
+```
+
+- **Environment-Aware API Resolution (`js/config.js`)**: Automatically targets `http://localhost:5000/api` during local static development and switches seamlessly to same-origin `/api` (or an explicit `<meta name="api-base-url">` endpoint) in production.
+
+---
+
+## 5. Project Folder Structure
 
 ```text
 blog-application/
-│
-├── index.html            # Home page (Hero, search, categories, featured, latest posts)
-├── login.html            # User login with form validation & demo auto-fill
-├── register.html         # User registration with password strength meter
-├── dashboard.html        # Author dashboard with dynamic stats & post management
-├── create-blog.html      # Create and edit blog posts with rich formatting & preview
-│
+├── assets/
+│   └── images/
+│       └── logo.svg                 # Brand vector logo
 ├── css/
-│   └── style.css         # Complete CSS stylesheet with design tokens & responsive queries
-│
+│   └── style.css                    # Design tokens, dark/light themes, responsive styles
 ├── js/
-│   ├── auth.js           # Authentication, session guards, and user store
-│   ├── blog.js           # Blog CRUD operations, seed data, and editor logic
-│   ├── dashboard.js      # Dashboard stats, table rendering, search, and delete modal
-│   └── main.js           # Theme switcher, navbar state, toasts, and article reader modal
-│
-└── assets/
-    └── images/
-        └── logo.svg      # Custom brand vector logo
+│   ├── config.js                    # Automatic dev/prod API_BASE_URL resolver
+│   ├── auth.js                      # Login, registration, JWT session & route guards
+│   ├── blog.js                      # Blog CRUD API calls, formatting toolbar & editor
+│   ├── blog-details.js              # Full article view, likes, views & ownership actions
+│   ├── dashboard.js                 # Profile card, analytics stats, filtering & table CRUD
+│   └── main.js                      # Theme switcher, navbar auth sync, search & home grid
+├── backend/
+│   ├── config/
+│   │   ├── db.js                    # MongoDB Atlas connection & dev fallback handler
+│   │   └── seed.js                  # Initial demo accounts and sample blog articles
+│   ├── controllers/
+│   │   ├── authController.js        # User registration, login & profile handlers
+│   │   └── blogController.js        # Blog CRUD, ownership checks, search & likes
+│   ├── middleware/
+│   │   └── authMiddleware.js        # JWT Bearer verification middleware (protect)
+│   ├── models/
+│   │   ├── User.js                  # Mongoose User schema + bcrypt pre-save hook
+│   │   └── Blog.js                  # Mongoose Blog schema + auto-slug & readTime hook
+│   ├── routes/
+│   │   ├── authRoutes.js            # /api/auth routes
+│   │   └── blogRoutes.js            # /api/blogs routes
+│   ├── .env.example                 # Environment variable template
+│   ├── .gitignore                   # Backend git exclusions
+│   ├── package.json                 # Dependencies & start/test scripts
+│   ├── server.js                    # Express server, CORS, API routes & static hosting
+│   ├── test-backend.js              # MongoDB Atlas & CRUD integration test suite
+│   └── test-module05.js             # Auth, JWT, isolation & ownership verification suite
+├── index.html                       # Home page
+├── login.html                       # Sign in page (includes 1-click demo credentials)
+├── register.html                    # Account registration page
+├── dashboard.html                   # Protected author dashboard & profile section
+├── create-blog.html                 # Protected rich-text blog editor (Create & Edit)
+├── blog-details.html                # Individual article reader page
+├── render.yaml                      # Render Blueprint deployment configuration
+├── .gitignore                       # Root git exclusions (.env, node_modules, etc.)
+└── README.md                        # Project documentation
 ```
 
 ---
 
-## 📄 Pages Breakdown
+## 6. Installation Instructions
 
-### 1. Home Page (`index.html`)
-- **Sticky Glassmorphic Navigation Bar**: Responsive brand logo, navigation links, theme toggle, dynamic auth buttons (or user profile dropdown if signed in), and mobile hamburger drawer.
-- **Hero Section**: Engaging headline, description, quick CTA buttons, and an interactive live search bar.
-- **Category Filter Bar**: Dynamic category pills (`All`, `Technology`, `Design`, `Coding`, `Lifestyle`, `Career`, `AI & Data`) showing live post counts.
-- **Editor's Spotlight**: Highlighted featured story with reading time and author credentials.
-- **Latest Articles Grid**: Responsive card grid with lazy-loaded thumbnails, category badges, author avatars, reading times, and smooth hover micro-interactions.
-- **Full Article Reader Modal**: Clicking any card opens the article overlay with styled typography, like counter, and a persistent comments section.
-- **Newsletter Subscription**: Callout box with feedback toast notification.
-- **Modern Footer**: Multi-column footer with social media icons and navigation shortcuts.
+### Prerequisites
+- **Node.js** `v18.0.0` or higher (`npm` included)
+- **MongoDB Atlas** account (free M0 cluster) or local MongoDB instance
+- **Git**
 
-### 2. Login Page (`login.html`)
-- Email & password input fields with clean floating focus rings.
-- **Show/Hide Password** toggle button.
-- **1-Click Auto-Fill Demo Button**: Evaluators can instantly test the demo account (`demo@example.com` / `password123`) without typing.
-- Real-time client-side form validation with inline error messages and toast alerts.
-- Smooth redirection to destination page upon successful authentication.
-
-### 3. Register Page (`register.html`)
-- Full Name, Email, Password, and Confirm Password fields.
-- **Interactive Password Strength Meter**: Live color progress bar (Weak, Medium, Strong) as the user types.
-- Password matching validation and minimum length checks.
-- Terms of service agreement checkbox.
-- Automatically initializes user session and redirects to the author dashboard.
-
-### 4. Author Dashboard (`dashboard.html`)
-- **Personalized Greeting**: Welcomes the authenticated user by name.
-- **4 Live Metric Cards**:
-  - Total Blogs
-  - Published Blogs
-  - Draft Blogs
-  - Total Reads / Views
-- **Status Filter Tabs**: Switch between `All Posts`, `Published`, and `Drafts`.
-- **Search Within Posts**: Instant filtering of user-created content.
-- **Interactive Post Table**:
-  - Thumbnail, title, category badge, and status pill.
-  - **Preview Button**: Opens full reader modal.
-  - **Quick Status Toggle**: Instantly switch between *Published* and *Draft*.
-  - **Edit Button**: Navigates to `create-blog.html?id=[postId]` with pre-filled fields.
-  - **Delete Button**: Opens custom confirmation modal before deleting from `localStorage`.
-
-### 5. Create & Edit Blog Page (`create-blog.html`)
-- **Dual Mode**: Handles both creating new posts and editing existing posts.
-- **Formatting Toolbar**: Quick-insert buttons for Bold, Italic, H2, H3, Blockquotes, Code Blocks, Bullet Lists, and Web Links.
-- **Live HTML Preview Tab**: Switch between "Write" and "Live Preview" to inspect typography and layout before publishing.
-- **Featured Image Options**:
-  - Web Image URL input with instant preview.
-  - Local Image Upload (`<input type="file">` converted to Base64 data URL).
-  - One-click Preset Tags (Tech, Code, Design, Desk, AI, Nature).
-- **Publish vs Draft**: Choose to publish immediately or save as a draft.
-
-### 6. Individual Blog Details Page (`blog-details.html`)
-- **Full Story Presentation**: Displays complete blog title, high-resolution hero image, category badge, publication date, and formatted rich article body.
-- **Author Bio Card**: Shows author name, avatar, and credentials.
-- **Live Engagement Bar**: Real-time view count (auto-incremented on view) and interactive Like button synchronized with backend API (`PATCH /api/blogs/:id/like`).
-- **One-Click Link Sharing**: Clipboard copy button for sharing article URLs.
-- **Resilient Error State**: User-friendly empty/404 state if an invalid or deleted ID is requested.
-- **Seamless Back Navigation**: Quick breadcrumb button to return directly to the Home page articles grid.
-
----
-
-## 🍃 MongoDB Atlas Cloud Integration
-
-The application connects to a cloud-hosted MongoDB Atlas database via the backend REST API:
-
-1. **Configure Connection**: Add your Atlas connection string to `backend/.env`:
-   ```env
-   MONGO_URI=mongodb+srv://<username>:<password>@<cluster-domain>/blogverse?retryWrites=true&w=majority
+### Setup Steps
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/RAVIVARMAN1021/blog-application.git
+   cd blog-application
    ```
-2. **Network Access**: Ensure your MongoDB Atlas cluster has IP whitelist configured (`0.0.0.0/0` under Network Access).
-3. **Data Security**: All user passwords are encrypted using `bcryptjs` (salt work factor 10) before storage; passwords and hashes are never exposed through API responses.
-4. **Author Association**: Every blog references its creator's User `ObjectId` in MongoDB, enforcing strict update and deletion authorization.
+
+2. **Install backend dependencies**
+   ```bash
+   cd backend
+   npm install
+   ```
 
 ---
 
-## 🔑 Pre-Configured Demo Credentials
+## 7. Environment Variable Configuration
 
-For quick evaluation and testing:
+Create a `.env` file inside `backend/` based on `backend/.env.example`:
 
-| Role | Email | Password |
-|---|---|---|
-| **Senior Engineer & Author** | `demo@example.com` | `password123` |
+```env
+PORT=5000
+NODE_ENV=development
+MONGO_URI=mongodb+srv://<username>:<password>@<cluster-url>/blogverse?retryWrites=true&w=majority
+JWT_SECRET=your_super_secret_64_char_random_hex_string
+JWT_EXPIRE=7d
+CLIENT_URL=http://localhost:8080
+```
 
-*(You can also register any new account on the Register page).*
+| Variable | Description | Required |
+| :--- | :--- | :--- |
+| `PORT` | Port where Express listens (Render injects `PORT` automatically) | Yes (`5000` locally) |
+| `NODE_ENV` | `development` or `production` | Yes |
+| `MONGO_URI` | MongoDB Atlas SRV connection string | Yes (required in production) |
+| `JWT_SECRET` | Secret key used to sign/verify JWTs | Yes |
+| `JWT_EXPIRE` | JWT lifetime (e.g., `7d`) | Optional (`7d` default) |
+| `CLIENT_URL` | Comma-separated allowed frontend origin(s) for CORS | Recommended in production |
 
----
-
-## 🚀 How to Run the Application
-
-Because this project is built entirely with pure client-side web standards, **no build step or `npm install` is required**.
-
-1. **Option A (Direct in Browser)**:
-   - Double-click `index.html` or open `blog-application/index.html` in Chrome, Firefox, Edge, or Safari.
-
-2. **Option B (Using Live Server / Local HTTP Server)**:
-   - In VS Code, right-click `index.html` and select **"Open with Live Server"**.
-   - Or run any static web server:
-     ```bash
-     npx serve blog-application
-     # or
-     python -m http.server 8000
-     ```
-   - Visit `http://localhost:8000` in your browser.
+> **Security Note:** `.env` is listed in `.gitignore` and must never be committed to version control.
 
 ---
 
-## 🎨 Design System & CSS Architecture
+## 8. How to Run Locally
 
-- **Color Tokens**:
-  - Primary: `#6366f1` (Modern Indigo)
-  - Secondary: `#8b5cf6` (Vibrant Violet)
-  - Accent: `#ec4899` (Pink/Magenta)
-  - Published Status: `#10b981` (Emerald Green)
-  - Draft Status: `#f59e0b` (Amber)
-  - Danger / Error: `#ef4444` (Rose Red)
-- **Typography**: Clean humanist sans-serif (`Plus Jakarta Sans` with `Inter` fallback) and monospace (`JetBrains Mono` for code blocks).
-- **Responsive Layout**: Fluid breakpoints at `1024px`, `768px`, and `480px`.
+### Option A — Unified Full-Stack Server (Recommended)
+Run the Express server, which serves both the REST API and all frontend pages on a single port:
+```bash
+cd backend
+npm start
+```
+Open **`http://localhost:5000`** in your browser.
+
+### Option B — Separate Frontend & Backend Servers (Development)
+1. Start the backend API server:
+   ```bash
+   cd backend
+   npm run dev
+   ```
+2. Serve the frontend root folder on port `8080` (e.g., with `npx serve ..` or VS Code Live Server):
+   ```bash
+   npx serve . -l 8080
+   ```
+3. Open **`http://localhost:8080`** in your browser.
+
+### Pre-Seeded Demo Credentials
+On first startup against an empty database, Blogverse automatically seeds sample articles and a demo account:
+- **Email:** `demo@example.com`
+- **Password:** `password123`
+
+### Running Automated Verification Tests
+With the server running on port `5000`:
+```bash
+cd backend
+npm test
+```
+
+---
+
+## 9. API Endpoints
+
+### Health Check
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/health` | Public | Returns server status, environment, uptime & DB connection state |
+
+### Authentication (`/api/auth`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/auth/register` | Public | Registers a new user, hashes password with `bcryptjs`, returns JWT |
+| `POST` | `/api/auth/login` | Public | Validates credentials, returns JWT & sanitized user profile |
+| `GET` | `/api/auth/me` | Private | Verifies `Authorization: Bearer <token>` and returns current user |
+
+### Blogs (`/api/blogs`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/blogs` | Public | Fetch all published blogs (supports `?category=...&search=...`) |
+| `GET` | `/api/blogs/:id` | Public | Fetch single blog details with author info & increment views |
+| `GET` | `/api/blogs/user/my-blogs` | Private | Fetch all blogs (`published` + `draft`) owned by authenticated user |
+| `POST` | `/api/blogs` | Private | Create a new blog post attributed to `req.user._id` |
+| `PUT` | `/api/blogs/:id` | Private | Update blog post (enforces author ownership; `403` otherwise) |
+| `DELETE` | `/api/blogs/:id` | Private | Permanently delete blog post (enforces author ownership; `403` otherwise) |
+| `PATCH` | `/api/blogs/:id/like` | Public | Increment or decrement article like count |
+
+---
+
+## 10. Database Configuration (MongoDB Atlas)
+
+1. Sign in to [MongoDB Atlas](https://www.mongodb.com/cloud/atlas) and create a free **M0** cluster.
+2. Under **Security → Database Access**, create a database user with **Read and write to any database** permissions.
+3. Under **Security → Network Access**, add **`0.0.0.0/0`** to allow connections from cloud deployment hosts such as Render (or restrict to your local IP for development).
+4. Under **Database → Connect → Drivers**, copy the SRV URI and configure `MONGO_URI` in `backend/.env` or your Render environment variables.
+
+> In `NODE_ENV=production`, the backend fails fast if `MONGO_URI` cannot connect so production deployments never run on ephemeral storage. In `development`, if Atlas is unreachable offline, `mongodb-memory-server` automatically activates as a zero-downtime local fallback.
+
+---
+
+## 11. Screenshots
+
+> _Capture and store application screenshots under `docs/screenshots/` after deployment (Home Feed, Blog Details, Author Dashboard & Profile Card, Rich Editor, Mobile View)._
+
+| View | Description |
+| :--- | :--- |
+| **Home Feed (Desktop & Mobile)** | Hero search bar, category filter chips, Editor's Spotlight & responsive article cards |
+| **Blog Details Reader** | Full formatted story, view & like counters, share button, and author bio |
+| **Author Dashboard & Profile** | JWT-protected user profile card, 4 live metric cards, filterable table & delete modal |
+| **Rich Article Editor** | Formatting toolbar, Live HTML Preview tab, and Web URL / File upload image controls |
+
+---
+
+## 12. Deployment Instructions (Render)
+
+Blogverse is configured for **Single Unified Web Service Deployment on Render** via [`render.yaml`](./render.yaml). This is the simplest and most reliable production setup because Express serves both the REST API (`/api/*`) and the static frontend from a single HTTPS origin with zero cross-origin latency.
+
+### Option 1: One-Click Render Blueprint (`render.yaml`)
+1. Push this repository to GitHub (`https://github.com/RAVIVARMAN1021/blog-application`).
+2. Log in to [Render](https://dashboard.render.com/) and click **New + → Blueprint**.
+3. Connect the `RAVIVARMAN1021/blog-application` repository. Render will automatically detect `render.yaml`.
+4. Set the prompted secret environment variables:
+   - `MONGO_URI`: Your MongoDB Atlas SRV connection string.
+   - `CLIENT_URL`: Your assigned Render service URL (e.g., `https://blogverse-fullstack.onrender.com`).
+   - *(Note: `JWT_SECRET` is auto-generated securely by Render via `generateValue: true`.)*
+5. Click **Apply** and wait for the service to pass the `/api/health` check.
+
+### Option 2: Manual Render Web Service Setup
+1. In Render Dashboard, click **New + → Web Service** and select `RAVIVARMAN1021/blog-application`.
+2. Configure build and start settings:
+   - **Runtime**: `Node`
+   - **Build Command**: `cd backend && npm install`
+   - **Start Command**: `cd backend && npm start`
+   - **Health Check Path**: `/api/health`
+3. Add Environment Variables:
+   - `NODE_ENV=production`
+   - `MONGO_URI=<your_mongodb_atlas_uri>`
+   - `JWT_SECRET=<your_random_secret>`
+   - `JWT_EXPIRE=7d`
+   - `CLIENT_URL=https://<your-render-app>.onrender.com`
+4. Deploy and verify `https://<your-render-app>.onrender.com/api/health` returns `"status": "ok"`.
+
+---
+
+## 13. Live Application URL
+
+- **Repository**: https://github.com/RAVIVARMAN1021/blog-application
+- **Production Deployment URL (Render)**: _Pending live deployment on Render — follow Section 12 using your Render account and update this link once Render assigns your `.onrender.com` URL (e.g., `https://blogverse-fullstack.onrender.com`)._
+
+---
+
+## Author
+
+Developed by **RAVIVARMAN1021**

@@ -89,6 +89,7 @@ function populateUserGreeting(user) {
  * @returns {Promise<Array>}
  */
 async function fetchUserBlogs() {
+  window.__blogverseDashError = false;
   const token = typeof getAuthToken === 'function' ? getAuthToken() : localStorage.getItem('blogverse_token');
   if (!token) return [];
 
@@ -110,6 +111,11 @@ async function fetchUserBlogs() {
       return [];
     }
 
+    if (!response.ok) {
+      window.__blogverseDashError = true;
+      return [];
+    }
+
     const data = await response.json();
     if (data.success && Array.isArray(data.blogs)) {
       return data.blogs.map(formatBlogItem);
@@ -117,6 +123,7 @@ async function fetchUserBlogs() {
     return [];
   } catch (err) {
     console.error('Error fetching user blogs from API:', err);
+    window.__blogverseDashError = true;
     if (typeof showToast === 'function') {
       showToast('Could not reach backend API server.', 'error');
     }
@@ -175,7 +182,39 @@ function renderDashboardTable(posts) {
   // Check if empty
   if (filtered.length === 0) {
     tbody.innerHTML = '';
-    if (emptyState) emptyState.style.display = 'block';
+    if (emptyState) {
+      emptyState.style.display = 'block';
+      const heading = emptyState.querySelector('h3');
+      const desc = emptyState.querySelector('p');
+      const cta = emptyState.querySelector('a, button');
+      if (posts.length > 0) {
+        if (heading) heading.textContent = 'No matching articles';
+        if (desc) desc.textContent = 'Try adjusting your search keyword or switching status filter tabs.';
+        if (cta) {
+          cta.textContent = 'Show All Posts';
+          cta.href = '#';
+          cta.onclick = (e) => {
+            e.preventDefault();
+            activeFilter = 'all';
+            currentSearchTerm = '';
+            const searchInput = document.getElementById('dashboard-search-input');
+            if (searchInput) searchInput.value = '';
+            document.querySelectorAll('.dash-tab-btn').forEach(b => {
+              b.classList.toggle('active', b.getAttribute('data-filter') === 'all');
+            });
+            renderDashboardTable(cachedUserPosts);
+          };
+        }
+      } else {
+        if (heading) heading.textContent = 'No articles found';
+        if (desc) desc.textContent = 'You haven\'t written any posts yet. Start creating your next story today!';
+        if (cta) {
+          cta.textContent = 'Create Your First Blog';
+          cta.href = 'create-blog.html';
+          cta.onclick = null;
+        }
+      }
+    }
     if (tableContainer) tableContainer.style.display = 'none';
     return;
   }
@@ -385,7 +424,46 @@ function openDeleteConfirmModal(id) {
  * Refresh stats and table contents from backend API
  */
 async function refreshDashboard() {
+  const tbody = document.getElementById('dashboard-posts-body');
+  const emptyState = document.getElementById('dash-empty-state');
+  const tableContainer = document.getElementById('dash-table-wrapper');
+
+  if (emptyState) emptyState.style.display = 'none';
+  if (tableContainer) tableContainer.style.display = 'block';
+  if (tbody) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="6" style="text-align: center; padding: 3rem 1rem; color: var(--text-muted);">
+          <div class="details-spinner" style="margin: 0 auto 0.75rem; width: 32px; height: 32px;"></div>
+          <span>Loading your articles...</span>
+        </td>
+      </tr>
+    `;
+  }
+
   cachedUserPosts = await fetchUserBlogs();
+
+  if (window.__blogverseDashError) {
+    if (tableContainer) tableContainer.style.display = 'none';
+    if (emptyState) {
+      emptyState.style.display = 'block';
+      const heading = emptyState.querySelector('h3');
+      const desc = emptyState.querySelector('p');
+      const cta = emptyState.querySelector('a, button');
+      if (heading) heading.textContent = 'Failed to Load Dashboard';
+      if (desc) desc.textContent = 'Could not connect to the backend server. Please verify the service is active and retry.';
+      if (cta) {
+        cta.textContent = 'Retry';
+        cta.href = '#';
+        cta.onclick = (e) => {
+          e.preventDefault();
+          refreshDashboard();
+        };
+      }
+    }
+    return;
+  }
+
   renderDashboardStats(cachedUserPosts);
   renderDashboardTable(cachedUserPosts);
 }

@@ -3,10 +3,14 @@ const seedDatabase = require('./seed');
 
 const connectDB = async () => {
   const mongoUri = process.env.MONGO_URI;
+  const isProduction = process.env.NODE_ENV === 'production';
 
   if (!mongoUri) {
     console.error('❌ Database Connection Error: MONGO_URI is not defined in environment variables.');
-    console.error('Please configure MONGO_URI in your .env file.');
+    console.error('Please configure MONGO_URI in your .env file or hosting environment settings.');
+    if (isProduction) {
+      process.exit(1);
+    }
   }
 
   // Safely mask credentials for clean console logging
@@ -16,7 +20,7 @@ const connectDB = async () => {
     try {
       console.log(`Connecting to MongoDB Atlas at: ${maskedUri} ...`);
       const conn = await mongoose.connect(mongoUri, {
-        serverSelectionTimeoutMS: 5000
+        serverSelectionTimeoutMS: 8000
       });
 
       const isAtlas = conn.connection.host.includes('mongodb.net');
@@ -28,20 +32,24 @@ const connectDB = async () => {
       await seedDatabase();
       return conn;
     } catch (error) {
-      console.warn(`======================================================`);
-      console.warn(`⚠️ MongoDB Atlas Remote Connection Notice:`);
-      console.warn(`   ${error.message}`);
-      console.warn(`👉 Notice: Your current public IP may need to be whitelisted in MongoDB Atlas.`);
-      console.warn(`   In MongoDB Atlas > Network Access, add IP: 0.0.0.0/0 (or your current dynamic IP).`);
-      console.log(`🚀 Starting high-performance local MongoDB instance to ensure zero-downtime development...`);
-      console.warn(`======================================================`);
+      console.error(`======================================================`);
+      console.error(`❌ MongoDB Connection Error: ${error.message}`);
+      console.error(`👉 Notice: Ensure your MongoDB Atlas Network Access allows your server IP (or 0.0.0.0/0 for cloud hosting).`);
+      console.error(`======================================================`);
+
+      if (isProduction) {
+        console.error('❌ Fatal: Cannot start production server without a valid MongoDB connection.');
+        process.exit(1);
+      }
+
+      console.log(`🚀 Starting local embedded MongoDB instance for development fallback...`);
     }
   }
 
   try {
     const { MongoMemoryServer } = require('mongodb-memory-server');
     const mongod = await MongoMemoryServer.create({
-      instance: { dbName: 'blogverse' }
+      instance: { dbName: 'blogverse', launchTimeout: 60000 }
     });
     const inMemoryUri = mongod.getUri();
     const conn = await mongoose.connect(inMemoryUri);

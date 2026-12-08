@@ -27,6 +27,7 @@ const PRESET_IMAGES = {
  * @returns {Promise<Array>} List of blog objects
  */
 async function getBlogs(category, search) {
+  window.__blogverseApiError = false;
   try {
     let url = `${API_BASE_URL}/blogs?`;
     if (category && category !== 'All') {
@@ -37,6 +38,10 @@ async function getBlogs(category, search) {
     }
 
     const response = await fetch(url);
+    if (!response.ok) {
+      window.__blogverseApiError = true;
+      return [];
+    }
     const data = await response.json();
 
     if (data.success && Array.isArray(data.blogs)) {
@@ -46,6 +51,7 @@ async function getBlogs(category, search) {
     return [];
   } catch (err) {
     console.error('Error fetching blogs from API:', err);
+    window.__blogverseApiError = true;
     return [];
   }
 }
@@ -294,7 +300,20 @@ async function initCreateBlogPage() {
   let currentEditingPost = null;
 
   if (editPostId) {
+    const pageHeading = document.getElementById('page-heading');
+    if (pageHeading) pageHeading.textContent = 'Loading Blog Post...';
+
     currentEditingPost = await getBlogById(editPostId);
+    if (!currentEditingPost) {
+      if (typeof showToast === 'function') {
+        showToast('Blog post not found or unavailable for editing.', 'error');
+      }
+      setTimeout(() => {
+        window.location.href = 'dashboard.html';
+      }, 900);
+      return;
+    }
+
     if (currentEditingPost) {
       // Ownership validation: verify authenticated user owns this blog
       const isOwner = currentUser && (

@@ -270,6 +270,27 @@ async function initHomePage() {
   // Fetch blogs from backend API
   cachedHomeBlogs = await getBlogs();
 
+  if (window.__blogverseApiError) {
+    postsGrid.innerHTML = `
+      <div class="empty-state" style="grid-column: 1/-1;">
+        <div class="empty-state-icon" style="background-color: var(--status-danger-bg); color: var(--status-danger);">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        </div>
+        <h3>Unable to Load Articles</h3>
+        <p>We could not connect to the Blogverse server right now. Please check your connection and try again.</p>
+        <button class="btn btn-primary" id="home-retry-btn">Retry Connection</button>
+      </div>
+    `;
+    const retryBtn = document.getElementById('home-retry-btn');
+    if (retryBtn) {
+      retryBtn.addEventListener('click', () => initHomePage());
+    }
+    const featuredContainer = document.getElementById('featured-post-container');
+    if (featuredContainer) featuredContainer.style.display = 'none';
+    setupNewsletterForm();
+    return;
+  }
+
   // Render Category Filter Chips
   renderCategoryFilterPills();
 
@@ -576,9 +597,10 @@ async function executeHomeDelete(postId) {
     if (success) {
       cachedHomeBlogs = cachedHomeBlogs.filter(p => p.id !== postId);
       renderCategoryFilterPills();
+      renderFeaturedPost();
       renderHomePosts();
       if (typeof showToast === 'function') {
-        showToast('Blog post deleted successfully from MongoDB Atlas.', 'success');
+        showToast('Blog post deleted successfully.', 'success');
       }
     } else {
       if (typeof showToast === 'function') {
