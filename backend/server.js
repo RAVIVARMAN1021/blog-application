@@ -18,46 +18,78 @@ const app = express();
 app.set('trust proxy', 1);
 
 // Configure CORS policy
-const allowedOrigins = (process.env.CLIENT_URL || '')
-  .split(',')
-  .map((origin) => origin.trim())
-  .filter(Boolean);
-
-const corsOptions = {
-  origin: (origin, callback) => {
-    // Allow requests with no Origin header (same-origin browser requests, curl, health checks)
-    if (!origin) return callback(null, true);
-
-    // Allow all origins if explicitly configured as '*'
-    if (allowedOrigins.includes('*')) return callback(null, true);
-
-    // Allow configured CLIENT_URL origins
-    if (allowedOrigins.includes(origin)) return callback(null, true);
-
-    // Allow Render preview/production subdomains of this app or localhost in development
-    if (process.env.NODE_ENV !== 'production') {
-      if (
-        origin.startsWith('http://localhost:') ||
-        origin.startsWith('http://127.0.0.1:') ||
-        origin === 'null'
-      ) {
-        return callback(null, true);
-      }
-    }
-
-    // In unified deployment mode (no CLIENT_URL specified), allow same-origin host
-    if (allowedOrigins.length === 0) {
-      return callback(null, true);
-    }
-
-    return callback(new Error(`CORS policy blocked request from origin: ${origin}`));
-  },
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-  credentials: true
+const normalizeOrigin = (origin) => {
+  if (typeof origin !== 'string') return '';
+  let cleaned = origin.trim();
+  if (
+    (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+    (cleaned.startsWith("'") && cleaned.endsWith("'"))
+  ) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  return cleaned.replace(/\/+$/, '').toLowerCase();
 };
 
-app.use(cors(corsOptions));
+const configuredOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map(normalizeOrigin)
+  .filter((origin) => origin && origin !== '*');
+
+// Also trust Render's built-in public URL if injected
+if (process.env.RENDER_EXTERNAL_URL) {
+  const renderOrigin = normalizeOrigin(process.env.RENDER_EXTERNAL_URL);
+  if (renderOrigin && !configuredOrigins.includes(renderOrigin)) {
+    configuredOrigins.push(renderOrigin);
+  }
+}
+
+const isLocalDevOrigin = (normalizedOrigin) =>
+  normalizedOrigin.startsWith('http://localhost:') ||
+  normalizedOrigin.startsWith('http://127.0.0.1:') ||
+  normalizedOrigin === 'null';
+
+const corsOptionsDelegate = (req, callback) => {
+  const rawOrigin = req.headers.origin;
+  const baseOptions = {
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true,
+    optionsSuccessStatus: 204
+  };
+
+  // Allow non-browser / same-origin requests without an Origin header (health checks, curl)
+  if (!rawOrigin) {
+    return callback(null, { ...baseOptions, origin: true });
+  }
+
+  const normalizedRequestOrigin = normalizeOrigin(rawOrigin);
+
+  // Determine the server's own origin (respecting reverse proxy headers on Render)
+  const host = req.get('host');
+  const forwardedProto = (req.headers['x-forwarded-proto'] || req.protocol || 'http')
+    .split(',')[0]
+    .trim();
+  const sameServerOrigin = host ? normalizeOrigin(`${forwardedProto}://${host}`) : '';
+
+  // 1. Always allow same-origin requests (unified Render full-stack hosting)
+  if (sameServerOrigin && normalizedRequestOrigin === sameServerOrigin) {
+    return callback(null, { ...baseOptions, origin: rawOrigin });
+  }
+
+  // 2. Allow explicitly configured origins from CLIENT_URL / RENDER_EXTERNAL_URL
+  if (configuredOrigins.includes(normalizedRequestOrigin)) {
+    return callback(null, { ...baseOptions, origin: rawOrigin });
+  }
+
+  // 3. Allow localhost / 127.0.0.1 origins during local development
+  if (process.env.NODE_ENV !== 'production' && isLocalDevOrigin(normalizedRequestOrigin)) {
+    return callback(null, { ...baseOptions, origin: rawOrigin });
+  }
+
+  return callback(new Error(`CORS policy blocked request from origin: ${rawOrigin}`));
+};
+
+app.use(cors(corsOptionsDelegate));
 
 // Body parser middleware with generous limits for image uploads
 app.use(express.json({ limit: '10mb' }));
